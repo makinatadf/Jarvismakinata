@@ -20,17 +20,23 @@ from jarvis.logging_setup import registrar_segredos
 from jarvis.tools import permissoes
 from jarvis.tools.app_tools import AppTools
 from jarvis.tools.file_tools import FileTools
+from jarvis.tools.google_tools import GoogleTools
 from jarvis.tools.office_tools import OfficeTools
+from jarvis.tools.screen_tools import ControleTela, ScreenTools
 from jarvis.tools.security import PathGuard
 from jarvis.tools.system_tools import SystemTools
+from jarvis.tools.visao import Visao
 from jarvis.tools.web_tools import WebTools
+from jarvis.tools.whatsapp_tools import WhatsAppTools
 
 logger = logging.getLogger(__name__)
 
 __all__ = ["ToolRegistry", "confirm_timeout_for"]
 
 # Acoes que esperam o senhor clicar numa janela ganham mais tempo.
-SLOW_TOOLS = frozenset({"delete_to_trash"})
+SLOW_TOOLS = frozenset(
+    {"delete_to_trash", "click_on_screen", "whatsapp_read_messages", "whatsapp_send_message"}
+)
 
 # A janela de confirmacao fecha sozinha esta folga ANTES de o Jarvis desistir de esperar.
 # Assim um clique atrasado em "Sim" nunca apaga nada depois que a IA ja ouviu "falhou".
@@ -95,6 +101,8 @@ class ToolRegistry:
         settings: Settings,
         confirm: Callable[[str, str], bool] | None = None,
         permissoes_atuais: Callable[[], Mapping[str, Any]] | None = None,
+        tela: Any = None,
+        conta_google: Any = None,
     ) -> None:
         """Cria o registro.
 
@@ -103,6 +111,8 @@ class ToolRegistry:
             confirm: confirmacao manual (titulo, mensagem) -> bool; None usa a janela do Windows.
             permissoes_atuais: funcao que devolve as permissoes de AGORA (chamada a cada
                 ferramenta); None le o preferencias.json. Erro = tudo desligado.
+            tela: controle da tela (clicar, digitar, print); None usa o do Windows.
+            conta_google: conta Google (Agenda e Contatos); None usa a autorizacao guardada.
         """
         self._settings = settings
         self._permissoes_atuais = permissoes_atuais or _permissoes_salvas
@@ -120,12 +130,29 @@ class ToolRegistry:
         files = FileTools(
             self._guard, confirm=confirm, confirm_timeout_s=confirm_timeout_for(settings)
         )
+        if tela is None:
+            from jarvis.os_integration.tela import TelaWindows
+
+            tela = TelaWindows()
+        if conta_google is None:
+            from jarvis.os_integration.google_conta import ContaGoogle
+
+            conta_google = ContaGoogle()
+        controle = ControleTela(
+            tela,
+            Visao(settings.api_key, (settings.text_model, settings.text_fallback_model)),
+            confirm=confirm,
+            confirm_timeout_s=confirm_timeout_for(settings),
+        )
         providers: tuple[Any, ...] = (
             SystemTools(),
             self._apps,
             WebTools(),
             files,
             OfficeTools(self._guard),
+            ScreenTools(controle),
+            WhatsAppTools(controle),
+            GoogleTools(conta_google),
         )
 
         self._tools: dict[str, Callable[..., str]] = {}

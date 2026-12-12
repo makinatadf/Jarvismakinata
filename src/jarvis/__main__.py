@@ -71,6 +71,20 @@ def _build_parser() -> argparse.ArgumentParser:
         help="cria o atalho 'Jarvis' na Área de Trabalho e sai.",
     )
     parser.add_argument(
+        "--conectar-google",
+        nargs="?",
+        const="",
+        default=None,
+        metavar="ARQUIVO_JSON",
+        help="conecta a conta Google (Agenda e Contatos, só leitura) e sai. Na 1a vez, passe o "
+        "arquivo client_secret .json baixado do Google Cloud.",
+    )
+    parser.add_argument(
+        "--desconectar-google",
+        action="store_true",
+        help="apaga a autorização da conta Google guardada neste computador e sai.",
+    )
+    parser.add_argument(
         "--versao",
         action="version",
         version=f"%(prog)s {__version__}",
@@ -96,6 +110,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.criar_atalho:
         return _create_shortcut()
+    if args.conectar_google is not None or args.desconectar_google:
+        return _conta_google(args.conectar_google, args.desconectar_google)
 
     log_file: Path | None = None
     try:
@@ -171,6 +187,25 @@ def _run_orb(settings: Settings) -> None:
     finally:
         controlador.parar(espera_s=3.0)
         logger.info("janela do orb fechada")
+
+
+def _conta_google(arquivo: str | None, desconectar: bool) -> int:
+    """Conecta ou desconecta a conta Google (abre o login no navegador)."""
+    from jarvis.logging_setup import setup_logging
+    from jarvis.os_integration import google_conta
+
+    setup_logging()
+    try:
+        if desconectar:
+            mensagem = google_conta.desconectar()
+        else:
+            mensagem = google_conta.conectar(arquivo or "")
+    except Exception as erro:  # noqa: BLE001 - mostra a frase e o detalhe vai para o log
+        logging.getLogger(__name__).exception("falha ao conectar a conta google")
+        _tell_user(f"Não consegui conectar a conta Google: {erro}")
+        return 1
+    _tell_user(mensagem)
+    return 0
 
 
 def _create_shortcut() -> int:

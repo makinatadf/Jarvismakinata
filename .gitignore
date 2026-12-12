@@ -49,3 +49,8 @@ logs/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Credenciais do Google (nunca subir para o GitHub)
+client_secret*.json
+google_cliente.json
+google_token.json

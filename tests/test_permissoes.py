@@ -25,6 +25,10 @@ DESLIGADO = {
     "apps": False,
     "internet": False,
     "email": False,
+    "controle": False,
+    "whatsapp": False,
+    "agenda": False,
+    "contatos": False,
     "outros_drives": False,
 }
 TUDO = {
@@ -32,6 +36,10 @@ TUDO = {
     "apps": True,
     "internet": True,
     "email": True,
+    "controle": True,
+    "whatsapp": True,
+    "agenda": True,
+    "contatos": True,
     "outros_drives": True,
 }
 
@@ -44,6 +52,13 @@ CONTRATO: dict[str, tuple[str, Any] | None] = {
     "open_website": ("internet", True),
     "web_search": ("internet", True),
     "draft_email": ("email", True),
+    "click_on_screen": ("controle", True),
+    "type_text": ("controle", True),
+    "press_keys": ("controle", True),
+    "whatsapp_read_messages": ("whatsapp", True),
+    "whatsapp_send_message": ("whatsapp", True),
+    "calendar_events": ("agenda", True),
+    "contacts_search": ("contatos", True),
     "list_folder": ("arquivos", "ler"),
     "find_file": ("arquivos", "ler"),
     "open_file": ("arquivos", "ler"),
@@ -543,7 +558,16 @@ def test_permissoes_estado(prefs: Path) -> None:
     estado = _api().permissoes_estado()
     assert estado["ok"] is True and estado["permissoes"] == DESLIGADO
     assert [n["id"] for n in estado["niveis"]] == list(permissoes.NIVEIS_ARQUIVOS)
-    assert [c["id"] for c in estado["chaves"]] == ["apps", "internet", "email", "outros_drives"]
+    assert [c["id"] for c in estado["chaves"]] == [
+        "apps",
+        "internet",
+        "email",
+        "controle",
+        "whatsapp",
+        "agenda",
+        "contatos",
+        "outros_drives",
+    ]
     assert estado["sempre_bloqueado"] == list(permissoes.SEMPRE_BLOQUEADO)
     excluir = estado["niveis"][-1]["descricao"]
     assert "Mesmo assim ele sempre pergunta antes de apagar" in excluir

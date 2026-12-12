@@ -16,6 +16,11 @@ from urllib.parse import quote_plus, urlsplit
 logger = logging.getLogger(__name__)
 
 SEARCH_URL = "https://www.google.com/search?q="
+# Sites onde a pesquisa abre direto (o resto usa o Google).
+SEARCH_URLS = {
+    "google": SEARCH_URL,
+    "youtube": "https://www.youtube.com/results?search_query=",
+}
 URL_MAX_CHARS = 300
 SEARCH_MAX_CHARS = 200
 MSG_ENDERECO = (
@@ -83,15 +88,20 @@ class WebTools:
         logger.info("site aberto: %s", url)
         return f"Site aberto: {url}"
 
-    def web_search(self, termo: str) -> str:
-        """Abre o navegador padrao com uma pesquisa no Google.
+    def web_search(self, termo: str, onde: str = "google") -> str:
+        """Abre o navegador padrao com uma pesquisa no Google ou no YouTube.
 
         Args:
             termo: o que pesquisar (poucas palavras).
+            onde: "google" (padrao) ou "youtube" (videos).
         """
         termo = " ".join(str(termo).split())
         if len(termo) > SEARCH_MAX_CHARS:
             return MSG_PESQUISA_LONGA
-        self._abrir_url(SEARCH_URL + quote_plus(termo))
-        logger.info("pesquisa aberta: %s", termo)
+        site = str(onde).strip().lower()
+        base = SEARCH_URLS.get(site, SEARCH_URL)
+        self._abrir_url(base + quote_plus(termo))
+        logger.info("pesquisa aberta (%s): %s", site if site in SEARCH_URLS else "google", termo)
+        if base != SEARCH_URL:
+            return f"Pesquisa aberta no YouTube: {termo}"
         return f"Pesquisa aberta no navegador: {termo}"

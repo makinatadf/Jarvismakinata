@@ -34,6 +34,16 @@ EXPECTED_NAMES = [
     "write_word_document",
     # escritorio
     "draft_email",
+    # tela (mouse e teclado)
+    "click_on_screen",
+    "type_text",
+    "press_keys",
+    # whatsapp web
+    "whatsapp_read_messages",
+    "whatsapp_send_message",
+    # google (so leitura)
+    "calendar_events",
+    "contacts_search",
 ]
 
 
@@ -49,6 +59,10 @@ TUDO_LIBERADO = {
     "apps": True,
     "internet": True,
     "email": True,
+    "controle": True,
+    "whatsapp": True,
+    "agenda": True,
+    "contatos": True,
     "outros_drives": True,
 }
 

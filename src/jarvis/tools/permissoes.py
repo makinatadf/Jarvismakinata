@@ -3,7 +3,8 @@
 Modelo (nomes fixos, guardado em ``preferencias.json`` na chave ``"permissoes"``)::
 
     {"arquivos": "nenhum" | "ler" | "ler_gravar" | "ler_gravar_excluir",
-     "apps": bool, "internet": bool, "email": bool, "outros_drives": bool}
+     "apps": bool, "internet": bool, "email": bool, "controle": bool, "whatsapp": bool,
+     "agenda": bool, "contatos": bool, "outros_drives": bool}
 
 Regras:
 - PADRAO TUDO DESLIGADO. Sem chave no arquivo, arquivo corrompido ou valor estranho: desligado.
@@ -29,11 +30,24 @@ CHAVE_ARQUIVOS = "arquivos"
 CHAVE_APPS = "apps"
 CHAVE_INTERNET = "internet"
 CHAVE_EMAIL = "email"
+CHAVE_CONTROLE = "controle"
+CHAVE_WHATSAPP = "whatsapp"
+CHAVE_AGENDA = "agenda"
+CHAVE_CONTATOS = "contatos"
 CHAVE_OUTROS_DRIVES = "outros_drives"
 
 # Niveis de Arquivos, do menor para o maior (cada um inclui os anteriores).
 NIVEIS_ARQUIVOS: tuple[str, ...] = ("nenhum", "ler", "ler_gravar", "ler_gravar_excluir")
-CHAVES_BOOL: tuple[str, ...] = (CHAVE_APPS, CHAVE_INTERNET, CHAVE_EMAIL, CHAVE_OUTROS_DRIVES)
+CHAVES_BOOL: tuple[str, ...] = (
+    CHAVE_APPS,
+    CHAVE_INTERNET,
+    CHAVE_EMAIL,
+    CHAVE_CONTROLE,
+    CHAVE_WHATSAPP,
+    CHAVE_AGENDA,
+    CHAVE_CONTATOS,
+    CHAVE_OUTROS_DRIVES,
+)
 CHAVES: tuple[str, ...] = (CHAVE_ARQUIVOS, *CHAVES_BOOL)
 
 PADRAO: Mapping[str, Any] = types.MappingProxyType(
@@ -42,6 +56,10 @@ PADRAO: Mapping[str, Any] = types.MappingProxyType(
         CHAVE_APPS: False,
         CHAVE_INTERNET: False,
         CHAVE_EMAIL: False,
+        CHAVE_CONTROLE: False,
+        CHAVE_WHATSAPP: False,
+        CHAVE_AGENDA: False,
+        CHAVE_CONTATOS: False,
         CHAVE_OUTROS_DRIVES: False,
     }
 )
@@ -64,6 +82,16 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "web_search": (CHAVE_INTERNET, True),
         # e-mail (so prepara; nunca envia)
         "draft_email": (CHAVE_EMAIL, True),
+        # mouse e teclado (cliques arriscados pedem confirmacao)
+        "click_on_screen": (CHAVE_CONTROLE, True),
+        "type_text": (CHAVE_CONTROLE, True),
+        "press_keys": (CHAVE_CONTROLE, True),
+        # WhatsApp Web (enviar sempre pede confirmacao)
+        "whatsapp_read_messages": (CHAVE_WHATSAPP, True),
+        "whatsapp_send_message": (CHAVE_WHATSAPP, True),
+        # Google (so leitura)
+        "calendar_events": (CHAVE_AGENDA, True),
+        "contacts_search": (CHAVE_CONTATOS, True),
         # arquivos: ler
         "list_folder": _LER,
         "find_file": _LER,
@@ -89,6 +117,13 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "open_website": "abrir sites",
         "web_search": "pesquisar na internet",
         "draft_email": "preparar e-mails",
+        "click_on_screen": "clicar na tela",
+        "type_text": "digitar nos programas",
+        "press_keys": "apertar teclas e atalhos",
+        "whatsapp_read_messages": "ler mensagens do WhatsApp",
+        "whatsapp_send_message": "enviar mensagens no WhatsApp",
+        "calendar_events": "ver a agenda do Google",
+        "contacts_search": "procurar contatos do Google",
         "list_folder": "ver o que tem nas pastas",
         "find_file": "procurar arquivos",
         "open_file": "abrir arquivos",
@@ -136,6 +171,26 @@ DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
             "Preparar e-mails",
             "Deixa o e-mail pronto no seu programa de e-mail. Quem envia é você.",
         ),
+        CHAVE_CONTROLE: (
+            "Controlar mouse e teclado",
+            "Clica em botões, digita e aperta atalhos nos programas abertos. Para achar um botão "
+            "ele pode mandar um print da tela ao Google. Pergunta antes de cliques como Enviar, "
+            "Excluir ou Pagar. Mouse no canto da tela faz ele parar.",
+        ),
+        CHAVE_WHATSAPP: (
+            "WhatsApp Web",
+            "Lê conversas e escreve mensagens no WhatsApp Web (manda um print da tela ao Google "
+            "para ler). Antes de enviar, sempre mostra a mensagem e só envia se você clicar Sim.",
+        ),
+        CHAVE_AGENDA: (
+            "Google Agenda",
+            "Lê seus compromissos do Google Agenda. Só leitura: não cria nem apaga nada. "
+            "Precisa conectar a conta Google uma vez.",
+        ),
+        CHAVE_CONTATOS: (
+            "Contatos do Google",
+            "Procura nomes, telefones e e-mails nos seus contatos do Google. Só leitura.",
+        ),
         CHAVE_OUTROS_DRIVES: (
             "Outros discos",
             "Também mexe em outros discos, como D: ou pendrive. Desligado: só nas suas pastas.",
@@ -150,6 +205,7 @@ SEMPRE_BLOQUEADO: tuple[str, ...] = (
     "Raiz dos discos (como C:\\)",
     "A pasta do próprio Jarvis e das configurações dele",
     "Terminal, PowerShell, Prompt de Comando, Regedit, executáveis e scripts",
+    "Digitar em campos de senha",
     "Pastas de rede",
 )
 
@@ -176,7 +232,8 @@ def validar(dados: object) -> dict[str, Any] | None:
     """Validacao ESTRITA do que a pagina mandou: devolve o modelo completo ou None.
 
     Diferente de ``normalizar``, aqui qualquer coisa errada recusa tudo: precisa ter
-    EXATAMENTE as 5 chaves, ``arquivos`` com um dos 4 niveis e as outras com bool de verdade.
+    EXATAMENTE as chaves de ``CHAVES``, ``arquivos`` com um dos 4 niveis e as outras com
+    bool de verdade.
 
     Args:
         dados: dicionario vindo do JavaScript.
